@@ -597,7 +597,7 @@ function applyAutoCompleteFromStore(storeText, { skipCredit = false } = {}) {
 		document.querySelectorAll('.opt-field').forEach((el) => el.classList.toggle('hidden', !show));
 	});
 
-	document.getElementById('saveJournalBtn')?.addEventListener('click', () => {
+document.getElementById('saveJournalBtn')?.addEventListener('click', async () => {
 		const rawDate = document.getElementById('fDate').value;
 		const debitAccount = document.getElementById('fDebitAccount').value.trim();
 		const creditAccount = document.getElementById('fCreditAccount').value.trim();
@@ -608,7 +608,7 @@ function applyAutoCompleteFromStore(storeText, { skipCredit = false } = {}) {
 			showToast('日付・借方科目・金額・貸方科目を正しく入力してください。', 'error'); return;
 		}
 		const entry = {
-			id: document.getElementById('editJournalId').value || ('LOCAL_' + Date.now()),
+			id: document.getElementById('editJournalId').value || '',
 			rawDate, date: formatDateWithDow(rawDate), debitAccount, debitAmount: amount, creditAccount, creditAmount: amount,
 			installment: document.getElementById('fInstallment').value.trim() || '-',
 			revolving: document.getElementById('fRevolving').value.trim() || '-',
@@ -617,12 +617,31 @@ function applyAutoCompleteFromStore(storeText, { skipCredit = false } = {}) {
 			ratio: document.getElementById('fRatio').value.trim() || '-',
 			summary: summary || '-', note
 		};
-		const idx = STATE.journals.findIndex((x) => x.id === entry.id);
-		if (idx !== -1) STATE.journals[idx] = entry; else STATE.journals.push(entry);
 		const keepCredit = document.getElementById('chkKeepCreditAfterSave')?.checked ?? false;
-		resetEntryForm({ keepCreditAccount: keepCredit, showNotice: false });
-		recalculateAndRenderAll();
-		showToast('✅ 仕訳を反映しました（デモ）');
+		const provideAiData = Boolean(document.getElementById('chkProvideData')?.checked);
+		const ocrTokens = Array.isArray(STATE.currentOcrTokens) ? STATE.currentOcrTokens : [];
+
+		if (!STATE.isLoggedIn) {
+			const localEntry = { ...entry, id: entry.id || ('LOCAL_' + Date.now()) };
+			const idx = STATE.journals.findIndex((x) => x.id === localEntry.id);
+			if (idx !== -1) STATE.journals[idx] = localEntry; else STATE.journals.push(localEntry);
+			resetEntryForm({ keepCreditAccount: keepCredit, showNotice: false });
+			recalculateAndRenderAll();
+			showToast('✅ 仕訳を反映しました（デモ）');
+			return;
+		}
+
+		try {
+			const res = await callGasApi('saveJournal', {
+				year: STATE.currentYear,
+				payload: { entry, provideAiData, ocrTokens }
+			});
+			resetEntryForm({ keepCreditAccount: keepCredit, showNotice: false });
+			await loadWorkspaceFromApi(STATE.currentYear);
+			showToast(res?.message || '✅ 仕訳帳へ保存しました');
+		} catch (err) {
+			showToast(err?.message || '仕訳の保存に失敗しました', 'error');
+		}
 	});
 
 	function getFilteredAndSortedJournals() {
@@ -764,16 +783,37 @@ function applyAutoCompleteFromStore(storeText, { skipCredit = false } = {}) {
 		}
 		editJournalRow(checked[0].value);
 	});
-	document.getElementById('deleteSelectedJournalsBtn')?.addEventListener('click', () => {
-		const ids = new Set(Array.from(document.querySelectorAll('.journal-row-chk:checked')).map((el) => String(el.value)));
-		if (ids.size === 0) { showToast('削除する仕訳にチェックを入れてください。', 'error'); return; }
-		if (!confirm(`選択した ${ids.size} 件を削除しますか？`)) return;
-		STATE.journals = STATE.journals.filter((x) => !ids.has(String(x.id)));
-		recalculateAndRenderAll(); showToast(`${ids.size}件を削除しました`);
+	document.getElementById('deleteSelectedJournalsBtn')?.addEventListener('click', async () => {
+		const ids = Array.from(document.querySelectorAll('.journal-row-chk:checked')).map((el) => String(el.value));
+		if (ids.length === 0) { showToast('削除する仕訳にチェックを入れてください。', 'error'); return; }
+		if (!confirm(`選択した ${ids.length} 件を削除しますか？`)) return;
+		if (!STATE.isLoggedIn) {
+			const idSet = new Set(ids);
+			STATE.journals = STATE.journals.filter((x) => !idSet.has(String(x.id)));
+			recalculateAndRenderAll(); showToast(`${ids.length}件を削除しました`);
+			return;
+		}
+		try {
+			await callGasApi('deleteJournals', { year: STATE.currentYear, payload: { idsToDelete: ids } });
+			await loadWorkspaceFromApi(STATE.currentYear);
+			showToast(`${ids.length}件を削除しました`);
+		} catch (err) {
+			showToast(err?.message || '削除に失敗しました', 'error');
+		}
 	});
-	document.getElementById('clearJournalsOnlyBtn')?.addEventListener('click', () => {
+	document.getElementById('clearJournalsOnlyBtn')?.addEventListener('click', async () => {
 		if (!confirm(`【${STATE.currentYear}年度】の仕訳帳をすべて削除しますか？`)) return;
-		STATE.journals = []; recalculateAndRenderAll(); showToast('仕訳帳をクリアしました');
+		if (!STATE.isLoggedIn) {
+			STATE.journals = []; recalculateAndRenderAll(); showToast('仕訳帳をクリアしました');
+			return;
+		}
+		try {
+			await callGasApi('clearSheet', { year: STATE.currentYear });
+			await loadWorkspaceFromApi(STATE.currentYear);
+			showToast('仕訳帳をクリアしました');
+		} catch (err) {
+			showToast(err?.message || 'クリアに失敗しました', 'error');
+		}
 	});
 	document.getElementById('clearSummariesOnlyBtn')?.addEventListener('click', () => {
 		if (!confirm(`【${STATE.currentYear}年度】の摘要データをすべて削除しますか？`)) return;
@@ -788,8 +828,15 @@ function applyAutoCompleteFromStore(storeText, { skipCredit = false } = {}) {
 		recalculateAndRenderAll();
 		showToast('試算表（勘定科目）データをクリアしました');
 	});
-	document.getElementById('reloadGssBtn')?.addEventListener('click', () => { recalculateAndRenderAll(); showToast('再描画しました'); });
-
+	document.getElementById('reloadGssBtn')?.addEventListener('click', async () => {
+		if (!STATE.isLoggedIn) { recalculateAndRenderAll(); showToast('再描画しました'); return; }
+		try {
+			await loadWorkspaceFromApi(STATE.currentYear);
+			showToast('スプレッドシートから再読込しました');
+		} catch (err) {
+			showToast(err?.message || '再読込に失敗しました', 'error');
+		}
+	});
 	// =========================================================================
 	// 5. 摘要・試算表・B/S・P/L
 	// =========================================================================
@@ -1016,7 +1063,7 @@ document.getElementById('openBudgetModalBtn')?.addEventListener('click', () => {
 		return lines.map((line) => line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
 	}
 
-	function processImportText() {
+async function processImportText() {
 		const kind = document.getElementById('impTypeSelect').value;
 		if (!kind) { showToast('取り込み対象のデータ種別を選択してください。', 'error'); return; }
 		const raw = document.getElementById('impTextArea').value, rows = parseDelimitedLines(raw);
@@ -1025,11 +1072,23 @@ document.getElementById('openBudgetModalBtn')?.addEventListener('click', () => {
 		if (years.length > 0 && !confirm(`対象年度は【${STATE.currentYear}年】ですが、${years.join(',')}年が含まれます。続行しますか？`)) return;
 
 		if (kind === 'summary') {
-			STATE.summaries = rows.slice(1).map((r, i) => ({ no: r[0] || (i + 1), name: r[1] || '', description: r[2] || '', totalAmount: r[3] || '', accountType: r[4] || '', taxReturn: r[5] || '-', ratio: r[6] || '-', note: r[7] || '' })).filter((x) => x.name);
-			recalculateAndRenderAll(); closeModal(); showToast(`摘要マスタ ${STATE.summaries.length}件を取り込みました`); return;
+			const list = rows.slice(1).map((r, i) => ({ no: r[0] || (i + 1), name: r[1] || '', description: r[2] || '', totalAmount: r[3] || '', accountType: r[4] || '', taxReturn: r[5] || '-', ratio: r[6] || '-', note: r[7] || '' })).filter((x) => x.name);
+			STATE.summaries = list;
+			recalculateAndRenderAll(); closeModal();
+			if (STATE.isLoggedIn) {
+				try {
+					await callGasApi('saveSummaries', { year: STATE.currentYear, payload: { list } });
+					showToast(`摘要マスタ ${list.length}件を保存しました`);
+				} catch (err) {
+					showToast(err?.message || '摘要マスタの保存に失敗しました', 'error');
+				}
+			} else {
+				showToast(`摘要マスタ ${list.length}件を取り込みました`);
+			}
+			return;
 		}
 		if (kind === 'trial') {
-			STATE.accounts = rows.slice(1).map((r) => ({
+			const list = rows.slice(1).map((r) => ({
 				category5: r[0] || '費用',
 				majorGroup: r[1] || '支出',
 				minorAccount: r[2] || '',
@@ -1037,9 +1096,18 @@ document.getElementById('openBudgetModalBtn')?.addEventListener('click', () => {
 				creditTotal: parseYen(r[4]),
 				balance: parseYen(r[5])
 			})).filter((x) => x.minorAccount);
-			recalculateAndRenderAll();
-			closeModal();
-			showToast(`試算表マスタ ${STATE.accounts.length}件を取り込みました`);
+			STATE.accounts = list;
+			recalculateAndRenderAll(); closeModal();
+			if (STATE.isLoggedIn) {
+				try {
+					await callGasApi('saveAccounts', { year: STATE.currentYear, payload: { list } });
+					showToast(`試算表マスタ ${list.length}件を保存しました`);
+				} catch (err) {
+					showToast(err?.message || '試算表マスタの保存に失敗しました', 'error');
+				}
+			} else {
+				showToast(`試算表マスタ ${list.length}件を取り込みました`);
+			}
 			return;
 		}
 		PENDING_IMPORT_NEW = []; PENDING_IMPORT_DUPS = [];
@@ -1049,21 +1117,40 @@ document.getElementById('openBudgetModalBtn')?.addEventListener('click', () => {
 			const dup = STATE.journals.find((ex) => ex.date === item.date && ex.debitAccount === item.debitAccount && parseYen(ex.debitAmount) === item.debitAmount && ex.creditAccount === item.creditAccount && (ex.note || '') === (item.note || ''));
 			if (dup) PENDING_IMPORT_DUPS.push({ incoming: item, existing: dup }); else PENDING_IMPORT_NEW.push(item);
 		});
-		if (PENDING_IMPORT_DUPS.length === 0) { finalizeJournalImport(); return; }
+		if (PENDING_IMPORT_DUPS.length === 0) { await finalizeJournalImport(); return; }
 		const area = document.getElementById('dupResolutionArea');
 		area.innerHTML = `<div style="background:#fce8e6;border:1px solid #f6aea9;padding:12px;border-radius:8px;"><strong>⚠️ ${PENDING_IMPORT_DUPS.length}件の重複候補</strong><div class="table-scroll" style="max-height:220px;background:#fff;margin-top:8px;"><table><thead><tr><th>日付</th><th>借方</th><th>金額</th><th>対処</th></tr></thead><tbody>${PENDING_IMPORT_DUPS.map((d, i) => `<tr><td>${escapeHtml(d.incoming.date)}</td><td>${escapeHtml(d.incoming.debitAccount)}</td><td class="num">${formatYen(d.incoming.debitAmount)}</td><td><select class="form-control dup-action-sel" data-idx="${i}"><option value="skip">スキップ</option><option value="both">両方残す</option><option value="overwrite">上書き</option></select></td></tr>`).join('')}</tbody></table></div><button type="button" class="btn btn-success btn-sm" style="margin-top:10px;" id="confirmDupImportBtn">確定して取り込む</button></div>`;
 		area.classList.remove('hidden');
 		document.getElementById('confirmDupImportBtn')?.addEventListener('click', finalizeJournalImport);
 	}
 
-	function finalizeJournalImport() {
+	async function finalizeJournalImport() {
+		const rowsToAdd = [...PENDING_IMPORT_NEW];
+		const rowsToOverwrite = [];
 		document.querySelectorAll('.dup-action-sel').forEach((sel) => {
 			const d = PENDING_IMPORT_DUPS[Number(sel.dataset.idx)];
-			if (sel.value === 'both') PENDING_IMPORT_NEW.push(d.incoming);
-			else if (sel.value === 'overwrite') { const i = STATE.journals.findIndex((x) => x.id === d.existing.id); if (i !== -1) STATE.journals[i] = { ...d.incoming, id: d.existing.id }; }
+			if (sel.value === 'both') rowsToAdd.push(d.incoming);
+			else if (sel.value === 'overwrite') rowsToOverwrite.push({ ...d.incoming, targetId: d.existing.id });
 		});
-		PENDING_IMPORT_NEW.forEach((a, i) => STATE.journals.push({ ...a, id: 'IMP_' + Date.now() + '_' + i }));
-		recalculateAndRenderAll(); closeModal(); showToast('インポート完了');
+
+		if (!STATE.isLoggedIn) {
+			rowsToOverwrite.forEach((ov) => { const i = STATE.journals.findIndex((x) => x.id === ov.targetId); if (i !== -1) STATE.journals[i] = { ...ov, id: ov.targetId }; });
+			rowsToAdd.forEach((a, i) => STATE.journals.push({ ...a, id: 'IMP_' + Date.now() + '_' + i }));
+			recalculateAndRenderAll(); closeModal(); showToast('インポート完了');
+			return;
+		}
+
+		try {
+			await callGasApi('importData', {
+				year: STATE.currentYear,
+				payload: { rowsToAdd, rowsToOverwrite }
+			});
+			closeModal();
+			await loadWorkspaceFromApi(STATE.currentYear);
+			showToast(`インポート完了（追加: ${rowsToAdd.length}件 / 上書き: ${rowsToOverwrite.length}件）`);
+		} catch (err) {
+			showToast(err?.message || 'インポートの保存に失敗しました', 'error');
+		}
 	}
 
 	// CSV/TSV出力
