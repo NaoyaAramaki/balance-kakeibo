@@ -225,6 +225,7 @@
 				STATE.email = String(info.email || '');
 				STATE.spreadsheetId = String(info.spreadsheetId || '');
 				STATE.authErrorReason = '';
+				saveAuthSession_();
 				updateRoleVisibility();
 				await loadWorkspaceFromApi(STATE.currentYear);
 				showToast('Googleログインが完了しました');
@@ -276,6 +277,7 @@
 			STATE.email = '';
 			STATE.idToken = '';
 			STATE.spreadsheetId = '';
+			clearAuthSession_();
 			closeModal();
 			updateRoleVisibility();
 			showToast('デモモードに戻しました');
@@ -370,6 +372,70 @@
 		];
 	}
 
+	function createDemoSampleJournals(year) {
+		const y = String(year || new Date().getFullYear());
+		const dows = ['日', '月', '火', '水', '木', '金', '土'];
+		const items = [];
+		let seq = 1;
+
+		const pushEntry = (month, day, debitAcc, creditAcc, amount, summary, note, tax = '-', ratio = '-') => {
+			const mm = String(month).padStart(2, '0');
+			const dd = String(day).padStart(2, '0');
+			const dt = new Date(Number(y), month - 1, day);
+			const dow = dows[dt.getDay()];
+			items.push({
+				id: `DEMO_${y}_${seq++}`,
+				rawDate: `${y}-${mm}-${dd}`,
+				date: `${mm}/${dd} (${dow})`,
+				debitAccount: debitAcc,
+				debitAmount: amount,
+				creditAccount: creditAcc,
+				creditAmount: amount,
+				installment: '-',
+				revolving: '-',
+				skip: '-',
+				taxReturn: tax,
+				ratio,
+				summary,
+				note
+			});
+		};
+
+		const expenseSpecs = [
+			{ acc: '食費', sum: '小売店', notes: ['ヤオコー', 'ライフ', 'サミット'], min: 1200, max: 5200 },
+			{ acc: '外食費', sum: '外食費', notes: ['サイゼリヤ', 'ドトール', '松屋'], min: 700, max: 3200 },
+			{ acc: '日用品', sum: '小売店', notes: ['ウエルシア', 'セリア', 'マツキヨ'], min: 600, max: 3500 },
+			{ acc: '交通費', sum: '交通費', notes: ['JR東日本', '西武鉄道', 'コインP'], min: 300, max: 2400 },
+			{ acc: '通信費', sum: '日常支出', notes: ['楽天モバイル', '光回線'], min: 2500, max: 6500 },
+			{ acc: '水道光熱費', sum: '日常支出', notes: ['東京電力', '東京ガス', '水道局'], min: 3000, max: 9800 },
+			{ acc: '医療費', sum: '医療費', notes: ['調剤薬局', '内科クリニック'], min: 800, max: 4500, tax: '〇', ratio: '100%' },
+			{ acc: '服飾費', sum: '小売店', notes: ['ユニクロ', 'GU'], min: 2000, max: 7800 },
+			{ acc: '娯楽費', sum: '日常支出', notes: ['映画館', '書店'], min: 1200, max: 4000 },
+			{ acc: '交際費', sum: '外食費', notes: ['会食', '手土産'], min: 2500, max: 6000 },
+			{ acc: '習い事・勉強費', sum: '勉強費用', notes: ['技術書', 'オンライン講座'], min: 1500, max: 5500 }
+		];
+
+		// 12か月分：毎月 給与収入 320,000円 ＋ 支出約22〜25件（合計 約140,000〜180,000円/月）で通年黒字を維持
+		for (let m = 1; m <= 12; m++) {
+			pushEntry(m, 25, '普通預金', '給与・事業収入', 320000, '-', '給与振込');
+			pushEntry(m, 5, '普通預金', '受取利息・その他利益', 350, '-', '利息入金');
+			pushEntry(m, 27, '家賃', '普通預金', 82000, '日常支出', '住宅賃料');
+			pushEntry(m, 10, '社会保険料・税金', '普通預金', 42000, '日常支出', '住民税・社保', '〇', '100%');
+
+			for (let k = 0; k < 21; k++) {
+				const spec = expenseSpecs[(m * 7 + k) % expenseSpecs.length];
+				const day = Math.min(28, 1 + ((k * 4 + m) % 27));
+				const amt = spec.min + (((m * 31 + k * 97) % (spec.max - spec.min + 1)));
+				const credit = (k % 3 === 0) ? '現金' : (k % 3 === 1 ? 'クレジットカード未払金' : 'PayPay / QR決済');
+				const note = spec.notes[k % spec.notes.length];
+				pushEntry(m, day, spec.acc, credit, Math.round(amt / 10) * 10, spec.sum, note, spec.tax || '-', spec.ratio || '-');
+			}
+		}
+
+		// 300件に調整（12 * 25 = 300件）
+		return items.slice(0, 300);
+	}
+
 	function loadWorkspace(targetYear) {
 		const curY = String(targetYear || STATE.currentYear || new Date().getFullYear());
 		if (!STATE.years.includes(curY)) STATE.years.push(curY);
@@ -378,6 +444,9 @@
 		if (!STATE.defaultYear) STATE.defaultYear = curY;
 		if (STATE.accounts.length === 0) STATE.accounts = createDefaultAccounts();
 		if (STATE.summaries.length === 0) STATE.summaries = createDefaultSummaries();
+		if (!STATE.isLoggedIn && STATE.journals.length === 0) {
+			STATE.journals = createDemoSampleJournals(curY);
+		}
 		renderYearSelector();
 		updateRoleVisibility();
 		recalculateAndRenderAll();
@@ -395,10 +464,6 @@
 
 	document.getElementById('yearSelect')?.addEventListener('change', (e) => loadWorkspace(e.target.value));
 	document.getElementById('setDefaultYearBtn')?.addEventListener('click', () => { STATE.defaultYear = STATE.currentYear; renderYearSelector(); showToast(`★ ${STATE.currentYear}年をデフォルトに設定しました`); });
-	document.getElementById('addYearBtn')?.addEventListener('click', () => {
-		const inputY = prompt('追加する対象年度（4桁の西暦）:', String(Number(STATE.currentYear) + 1));
-		if (inputY && /^\d{4}$/.test(inputY.trim())) loadWorkspace(inputY.trim());
-	});
 	document.getElementById('deleteYearBtn')?.addEventListener('click', () => {
 		if (!confirm(`【${STATE.currentYear}年度】のデータを削除しますか？`)) return;
 		STATE.years = STATE.years.filter((yr) => yr !== STATE.currentYear);
@@ -407,10 +472,68 @@
 		STATE.journals = []; STATE.budgets = [];
 		renderYearSelector(); recalculateAndRenderAll(); showToast('削除しました');
 	});
-	document.getElementById('initDefaultMasterBtn')?.addEventListener('click', () => {
-		STATE.accounts = createDefaultAccounts(); STATE.summaries = createDefaultSummaries();
-		recalculateAndRenderAll(); showToast('初期テンプレートを生成しました');
+	function hasExistingMasterOrData_() {
+		return (
+			(Array.isArray(STATE.journals) && STATE.journals.length > 0) ||
+			(Array.isArray(STATE.summaries) && STATE.summaries.length > 0) ||
+			(Array.isArray(STATE.accounts) && STATE.accounts.length > 0)
+		);
+	}
+
+	async function applyInitialTemplateWithConfirm_() {
+		const isPopulated = hasExistingMasterOrData_();
+		const msg = isPopulated
+			? `【${STATE.currentYear}年度】には既存データがあります。摘要・勘定科目の初期テンプレートで上書きセットしますか？`
+			: `【${STATE.currentYear}年度】は空の状態です。摘要・勘定科目の初期テンプレートをセットしますか？`;
+		if (!confirm(msg)) return;
+
+		const defaultAccounts = createDefaultAccounts();
+		const defaultSummaries = createDefaultSummaries();
+		STATE.accounts = defaultAccounts;
+		STATE.summaries = defaultSummaries;
+		recalculateAndRenderAll();
+
+		if (STATE.isLoggedIn) {
+			try {
+				await callGasApi('saveAccounts', { year: STATE.currentYear, payload: { list: defaultAccounts } });
+				await callGasApi('saveSummaries', { year: STATE.currentYear, payload: { list: defaultSummaries } });
+				showToast(`【${STATE.currentYear}年度】に初期テンプレートを保存しました`);
+			} catch (err) {
+				showToast(err?.message || '初期テンプレートの保存に失敗しました', 'error');
+			}
+		} else {
+			showToast(`【${STATE.currentYear}年度】に初期テンプレートをセットしました（デモ）`);
+		}
+	}
+
+	document.getElementById('addYearBtn')?.addEventListener('click', async () => {
+		const inputY = prompt('追加する対象年度（4桁の西暦）:', String(Number(STATE.currentYear) + 1));
+		if (!inputY || !/^\d{4}$/.test(inputY.trim())) return;
+		const y = inputY.trim();
+		if (!STATE.years.includes(y)) STATE.years.push(y);
+		STATE.years.sort();
+		STATE.currentYear = y;
+		STATE.journals = [];
+		STATE.summaries = [];
+		STATE.accounts = [];
+		STATE.budgets = [];
+		renderYearSelector();
+		updateRoleVisibility();
+		recalculateAndRenderAll();
+		if (STATE.isLoggedIn) {
+			try {
+				await loadWorkspaceFromApi(y);
+				showToast(`【${y}年度】の空シートを用意しました`);
+			} catch (err) {
+				showToast(err?.message || '年度追加に失敗しました', 'error');
+			}
+		} else {
+			showToast(`【${y}年度】を空で追加しました（デモ）`);
+		}
 	});
+
+	document.getElementById('setInitTemplateBtn')?.addEventListener('click', applyInitialTemplateWithConfirm_);
+	document.getElementById('initDefaultMasterBtn')?.addEventListener('click', applyInitialTemplateWithConfirm_);
 	document.getElementById('carryoverMasterBtn')?.addEventListener('click', () => {
 		STATE.accounts = createDefaultAccounts(); STATE.summaries = createDefaultSummaries();
 		recalculateAndRenderAll(); showToast('初期マスタを適用しました');
@@ -1500,6 +1623,58 @@ function openJournalDetailModal(id) {
 		rerenderFn(); showToast('列幅を初期状態に戻しました');
 	}
 
+	const AUTH_STORAGE_KEY = 'balance_kakeibo_auth_session_v1';
+
+	function saveAuthSession_() {
+		try {
+			if (!STATE.isLoggedIn || !STATE.idToken) {
+				sessionStorage.removeItem(AUTH_STORAGE_KEY);
+				return;
+			}
+			sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+				idToken: STATE.idToken,
+				email: STATE.email,
+				isAdmin: Boolean(STATE.isAdmin),
+				spreadsheetId: STATE.spreadsheetId || '',
+				currentYear: STATE.currentYear
+			}));
+		} catch (_) {}
+	}
+
+	function clearAuthSession_() {
+		try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+	}
+
+	async function restoreAuthSessionIfAny_() {
+		try {
+			const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
+			if (!raw) return false;
+			const saved = JSON.parse(raw);
+			if (!saved || !saved.idToken) return false;
+			STATE.idToken = saved.idToken;
+			const info = await callGasApi('getAccessInfo', { idToken: saved.idToken });
+			if (!info?.allowed) {
+				clearAuthSession_();
+				STATE.idToken = '';
+				return false;
+			}
+			STATE.isLoggedIn = true;
+			STATE.isAdmin = Boolean(info.isAdmin);
+			STATE.email = String(info.email || saved.email || '');
+			STATE.spreadsheetId = String(info.spreadsheetId || saved.spreadsheetId || '');
+			const targetY = saved.currentYear || STATE.currentYear;
+			await loadWorkspaceFromApi(targetY);
+			return true;
+		} catch (_) {
+			clearAuthSession_();
+			STATE.isLoggedIn = false;
+			STATE.isAdmin = false;
+			STATE.email = '';
+			STATE.idToken = '';
+			return false;
+		}
+	}
+
 	document.getElementById('resetJournalSortBtn')?.addEventListener('click', () => { TABLE_SORT_STATE.journalTable = { key: '', dir: 'asc' }; renderJournalTable(); showToast('ソートをリセットしました'); });
 	document.getElementById('resetColWidthsBtn')?.addEventListener('click', () => resetColWidthsForTable('journalTable', renderJournalTable));
 	document.getElementById('resetSummaryColWidthsBtn')?.addEventListener('click', () => resetColWidthsForTable('summaryTable', renderSummaryTable));
@@ -1512,5 +1687,10 @@ function openJournalDetailModal(id) {
 	initSortableAndResizableTable('journalTable', renderJournalTable);
 	initSortableAndResizableTable('summaryTable', renderSummaryTable);
 	initSortableAndResizableTable('trialTable', () => renderTrialTable(computeTrialBalance(STATE.journals, STATE.accounts)));
-	loadWorkspace(null);
+	(async () => {
+		const restored = await restoreAuthSessionIfAny_();
+		if (!restored) {
+			loadWorkspace(null);
+		}
+	})();
 })();
