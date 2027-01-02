@@ -1,360 +1,362 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="author" content="荒牧直矢（AramakiNaoya）">
-  <title>バランス家計簿 〜個人・家族の帳簿と財務諸表をひとつに〜</title>
-  <link rel="stylesheet" href="./style.css">
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="author" content="荒牧直矢（AramakiNaoya）">
+	<title>バランス家計簿 〜個人・家族の帳簿と財務諸表をひとつに〜</title>
+	<link rel="stylesheet" href="./style.css">
+	<!-- index.html の <head> 内（既存 link の下あたり）に追加 -->
+	<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="container">
 
-  <!-- トップヘッダー：認証・アカウント切替・年度操作 -->
+	<!-- トップヘッダー：認証・アカウント切替・年度操作 -->
 <!-- トップヘッダー：認証・アカウント切替・年度操作 -->
-  <div class="card flex-between app-header">
-    <div id="demoWarningBanner" class="demo-warning-banner hidden" role="alert">
-      ⚠️ <strong>現在はデモモード（未ログイン・ブラウザ一時保持）です。</strong>
-      インポートや記帳の内容はGoogleドライブには保存されません。「Googleログインして個人保存を使う」からログインしてください。
-    </div>
+	<div class="card flex-between app-header">
+		<div id="demoWarningBanner" class="demo-warning-banner hidden" role="alert">
+			⚠️ <strong>現在はデモモード（未ログイン・ブラウザ一時保持）です。</strong>
+			インポートや記帳の内容はGoogleドライブには保存されません。「Googleログインして個人保存を使う」からログインしてください。
+		</div>
 
-    <div class="app-header-main">
-      <h1>🧾 バランス家計簿</h1>
-      <div class="app-subtitle">〜個人・家族の帳簿と財務諸表をひとつに〜</div>
-      <div id="accountStatusLine" class="app-account-status"></div>
-    </div>
+		<div class="app-header-main">
+			<h1>🧾 バランス家計簿</h1>
+			<div class="app-subtitle">〜個人・家族の帳簿と財務諸表をひとつに〜</div>
+			<div id="accountStatusLine" class="app-account-status"></div>
+		</div>
 
-    <div class="app-header-side">
-      <div class="flex-row" style="justify-content:flex-end;">
-        <span id="modeBadge" class="badge">読込中...</span>
-      </div>
-      <div class="flex-row" style="justify-content:flex-end; margin-top:6px;">
-        <button type="button" id="googleLoginSwitchBtn" class="btn btn-primary btn-sm">🔑 Googleログインして個人保存を使う</button>
-        <button type="button" id="openAdminGuideBtn" class="btn btn-outline btn-sm hidden">🛡️ 管理者画面（仕様案内）</button>
-      </div>
-      <div id="demoViewSwitchWrap" class="hidden flex-row" style="background:#f1f3f4; padding:4px 8px; border-radius:6px; margin-top:6px; justify-content:flex-end;">
-        <span style="font-size:0.78rem; font-weight:700;">デモ表示切替:</span>
-        <select id="demoRoleSelect" class="form-control" style="width:auto; padding:3px 6px; font-size:0.8rem;">
-          <option value="admin">管理者ビュー（比較・再学習あり）</option>
-          <option value="user">一般ユーザービュー（通常家計簿）</option>
-        </select>
-        <label style="font-size:0.78rem; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-          <input type="checkbox" id="chkDemoCompareToggle"> Before/After比較
-        </label>
-      </div>
-    </div>
-  </div>
+		<div class="app-header-side">
+			<div class="flex-row" style="justify-content:flex-end;">
+				<span id="modeBadge" class="badge">読込中...</span>
+			</div>
+			<div class="flex-row" style="justify-content:flex-end; margin-top:6px;">
+				<button type="button" id="googleLoginSwitchBtn" class="btn btn-primary btn-sm">🔑 Googleログインして個人保存を使う</button>
+				<button type="button" id="openAdminGuideBtn" class="btn btn-outline btn-sm hidden">🛡️ 管理者画面（仕様案内）</button>
+			</div>
+			<div id="demoViewSwitchWrap" class="hidden flex-row" style="background:#f1f3f4; padding:4px 8px; border-radius:6px; margin-top:6px; justify-content:flex-end;">
+				<span style="font-size:0.78rem; font-weight:700;">デモ表示切替:</span>
+				<select id="demoRoleSelect" class="form-control" style="width:auto; padding:3px 6px; font-size:0.8rem;">
+					<option value="admin">管理者ビュー（比較・再学習あり）</option>
+					<option value="user">一般ユーザービュー（通常家計簿）</option>
+				</select>
+				<label style="font-size:0.78rem; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+					<input type="checkbox" id="chkDemoCompareToggle"> Before/After比較
+				</label>
+			</div>
+		</div>
+	</div>
 
-  <!-- 年度コンテキストバー -->
-  <div class="card flex-between" style="padding:12px 16px;">
-    <div class="flex-row">
-      <label style="font-weight:700;">📅 対象年度：</label>
-      <select id="yearSelect" class="form-control" style="width:auto; font-weight:700;"></select>
-      <span id="defaultYearBadge" class="badge hidden">★ デフォルト年度</span>
-      <button type="button" id="setDefaultYearBtn" class="btn btn-outline btn-sm">★ デフォルトに設定</button>
-    </div>
-    <div class="flex-row">
-      <button type="button" id="addYearBtn" class="btn btn-outline btn-sm">＋ 新規年度追加</button>
-      <button type="button" id="deleteYearBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">🗑️ この年度を削除</button>
-    </div>
-  </div>
+	<!-- 年度コンテキストバー -->
+	<div class="card flex-between" style="padding:12px 16px;">
+		<div class="flex-row">
+			<label style="font-weight:700;">📅 対象年度：</label>
+			<select id="yearSelect" class="form-control" style="width:auto; font-weight:700;"></select>
+			<span id="defaultYearBadge" class="badge hidden">★ デフォルト年度</span>
+			<button type="button" id="setDefaultYearBtn" class="btn btn-outline btn-sm">★ デフォルトに設定</button>
+		</div>
+		<div class="flex-row">
+			<button type="button" id="addYearBtn" class="btn btn-outline btn-sm">＋ 新規年度追加</button>
+			<button type="button" id="deleteYearBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">🗑️ この年度を削除</button>
+		</div>
+	</div>
 
-  <!-- リアルタイム予算ステータスバー -->
-  <div id="budgetStatusBar" class="budget-bar">
-    <div class="budget-item">
-      <div style="color:var(--muted);">今月の支出予算 / 使用済</div>
-      <div id="monthBudgetText" class="budget-val">未設定</div>
-    </div>
-    <div class="budget-item">
-      <div style="color:var(--muted);">今月の残り予算額</div>
-      <div id="monthRemainText" class="budget-val">-</div>
-    </div>
-    <div class="budget-item">
-      <div style="color:var(--muted);">年間支出予算 / 残り予算</div>
-      <div id="yearBudgetText" class="budget-val">未設定</div>
-    </div>
-    <div class="budget-item flex-row" style="justify-content:flex-end;">
-      <button type="button" id="openBudgetModalBtn" class="btn btn-outline btn-sm">🎯 月次・年次予算設定</button>
-      <button type="button" id="openImportModalBtn" class="btn btn-outline btn-sm pc-only-action">📥 CSV/TSVインポート</button>
-    </div>
-  </div>
+	<!-- リアルタイム予算ステータスバー -->
+	<div id="budgetStatusBar" class="budget-bar">
+		<div class="budget-item">
+			<div style="color:var(--muted);">今月の支出予算 / 使用済</div>
+			<div id="monthBudgetText" class="budget-val">未設定</div>
+		</div>
+		<div class="budget-item">
+			<div style="color:var(--muted);">今月の残り予算額</div>
+			<div id="monthRemainText" class="budget-val">-</div>
+		</div>
+		<div class="budget-item">
+			<div style="color:var(--muted);">年間支出予算 / 残り予算</div>
+			<div id="yearBudgetText" class="budget-val">未設定</div>
+		</div>
+		<div class="budget-item flex-row" style="justify-content:flex-end;">
+			<button type="button" id="openBudgetModalBtn" class="btn btn-outline btn-sm">🎯 月次・年次予算設定</button>
+			<button type="button" id="openImportModalBtn" class="btn btn-outline btn-sm pc-only-action">📥 CSV/TSVインポート</button>
+		</div>
+	</div>
 
-  <!-- マスタ未初期化時のクイックセットアップ案内 -->
-  <div id="emptyMasterBanner" class="card hidden" style="background:#fef7e0; border-color:#f9ab00;">
-    <div class="flex-between">
-      <div>
-        <strong>⚠️ この年度の勘定科目・摘要マスタがまだ空です。</strong>
-        <div style="font-size:0.84rem;">初期テンプレートを作成するか、前年度マスタを引き継いでください。</div>
-      </div>
-      <div class="flex-row">
-        <button type="button" id="initDefaultMasterBtn" class="btn btn-primary btn-sm">✨ 初期テンプレート生成</button>
-        <button type="button" id="carryoverMasterBtn" class="btn btn-outline btn-sm">📋 前年度マスタを引継ぐ</button>
-      </div>
-    </div>
-  </div>
+	<!-- マスタ未初期化時のクイックセットアップ案内 -->
+	<div id="emptyMasterBanner" class="card hidden" style="background:#fef7e0; border-color:#f9ab00;">
+		<div class="flex-between">
+			<div>
+				<strong>⚠️ この年度の勘定科目・摘要マスタがまだ空です。</strong>
+				<div style="font-size:0.84rem;">初期テンプレートを作成するか、前年度マスタを引き継いでください。</div>
+			</div>
+			<div class="flex-row">
+				<button type="button" id="initDefaultMasterBtn" class="btn btn-primary btn-sm">✨ 初期テンプレート生成</button>
+				<button type="button" id="carryoverMasterBtn" class="btn btn-outline btn-sm">📋 前年度マスタを引継ぐ</button>
+			</div>
+		</div>
+	</div>
 
-  <!-- 4帳簿切り替えタブ -->
-  <div class="nav-tabs">
-    <button type="button" class="nav-tab active" data-tab="journal">1. 【仕訳帳】</button>
-    <button type="button" class="nav-tab" data-tab="summary">2. 【摘要】</button>
-    <button type="button" class="nav-tab" data-tab="trial">3. 【合計残高試算表】</button>
-    <button type="button" class="nav-tab" data-tab="fs">4. 【貸借対照表・損益計算書】</button>
-  </div>
+	<!-- 4帳簿切り替えタブ -->
+	<div class="nav-tabs">
+		<button type="button" class="nav-tab active" data-tab="journal">1. 【仕訳帳】</button>
+		<button type="button" class="nav-tab" data-tab="summary">2. 【摘要】</button>
+		<button type="button" class="nav-tab" data-tab="trial">3. 【合計残高試算表】</button>
+		<button type="button" class="nav-tab" data-tab="fs">4. 【貸借対照表・損益計算書】</button>
+	</div>
 
-  <!-- TAB 1: 【仕訳帳】 -->
-  <div id="tab-journal" class="tab-content">
-    <div class="card">
-      <div class="flex-between" style="margin-bottom:10px;">
-        <h2 id="entryFormTitle" style="margin:0; border:none;">📝 仕訳記帳（AIレシート読取 / 手入力）</h2>
-        <div class="flex-row">
-          <label style="font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="chkPreviewToggle" checked> 🖼️ 画像プレビュー表示</label>
-          <label style="font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="chkKeepCreditAfterSave" checked> 💳 保存後も貸方科目を保持</label>
-          <button type="button" id="resetEntryFormBtn" class="btn btn-outline btn-sm">新規入力にクリア</button>
-        </div>
-      </div>
+	<!-- TAB 1: 【仕訳帳】 -->
+	<div id="tab-journal" class="tab-content">
+		<div class="card">
+			<div class="flex-between" style="margin-bottom:10px;">
+				<h2 id="entryFormTitle" style="margin:0; border:none;">📝 仕訳記帳（AIレシート読取 / 手入力）</h2>
+				<div class="flex-row">
+					<label style="font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="chkPreviewToggle" checked> 🖼️ 画像プレビュー表示</label>
+					<label style="font-size:0.82rem; cursor:pointer;"><input type="checkbox" id="chkKeepCreditAfterSave" checked> 💳 保存後も貸方科目を保持</label>
+					<button type="button" id="resetEntryFormBtn" class="btn btn-outline btn-sm">新規入力にクリア</button>
+				</div>
+			</div>
 
-      <div class="input-modes">
-        <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-          📷 カメラで撮影して読取
-          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
-        </label>
-        <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-          🖼️ 画像ファイルを選択
-          <input type="file" id="fileInput" accept="image/*" class="hidden">
-        </label>
-        <span id="analyzeStatusText" style="font-size:0.82rem; color:var(--primary); font-weight:600;"></span>
-      </div>
+			<div class="input-modes">
+				<label class="btn btn-primary btn-sm" style="cursor:pointer;">
+					📷 カメラで撮影して読取
+					<input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+				</label>
+				<label class="btn btn-outline btn-sm" style="cursor:pointer;">
+					🖼️ 画像ファイルを選択
+					<input type="file" id="fileInput" accept="image/*" class="hidden">
+				</label>
+				<span id="analyzeStatusText" style="font-size:0.82rem; color:var(--primary); font-weight:600;"></span>
+			</div>
 
-      <div id="warningBanner" class="hidden" style="background:#fef7e0; border:1px solid #f9ab00; padding:8px 12px; border-radius:6px; margin-bottom:10px; font-size:0.84rem;"></div>
+			<div id="warningBanner" class="hidden" style="background:#fef7e0; border:1px solid #f9ab00; padding:8px 12px; border-radius:6px; margin-bottom:10px; font-size:0.84rem;"></div>
 
-      <div id="compareSection" class="compare-grid hidden">
-        <div class="compare-box compare-before">
-          <strong style="color:var(--danger);">✖ 学習前（Before）</strong>
-          <div>利用日: <span id="beforeDate">-</span> / 店名: <span id="beforeStore">-</span> / 金額: <span id="beforeAmount">-</span></div>
-        </div>
-        <div class="compare-box compare-after">
-          <strong style="color:var(--success);">✅ 独自BERT学習後（After）</strong>
-          <div>利用日: <span id="afterDate">-</span> / 店名: <span id="afterStore">-</span> / 金額: <span id="afterAmount">-</span></div>
-        </div>
-      </div>
+			<div id="compareSection" class="compare-grid hidden">
+				<div class="compare-box compare-before">
+					<strong style="color:var(--danger);">✖ 学習前（Before）</strong>
+					<div>利用日: <span id="beforeDate">-</span> / 店名: <span id="beforeStore">-</span> / 金額: <span id="beforeAmount">-</span></div>
+				</div>
+				<div class="compare-box compare-after">
+					<strong style="color:var(--success);">✅ 独自BERT学習後（After）</strong>
+					<div>利用日: <span id="afterDate">-</span> / 店名: <span id="afterStore">-</span> / 金額: <span id="afterAmount">-</span></div>
+				</div>
+			</div>
 
-      <div id="verifyLayout" class="verify-layout no-preview">
-        <div id="previewPane" class="preview-pane hidden">
-          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:4px;">📄 アップロード画像（目視照合）</div>
-          <div class="preview-img-wrap"><img id="receiptPreviewImg" src="" alt="プレビュー"></div>
-        </div>
+			<div id="verifyLayout" class="verify-layout no-preview">
+				<div id="previewPane" class="preview-pane hidden">
+					<div style="font-size:0.78rem; color:var(--muted); margin-bottom:4px;">📄 アップロード画像（目視照合）</div>
+					<div class="preview-img-wrap"><img id="receiptPreviewImg" src="" alt="プレビュー"></div>
+				</div>
 
-        <div>
-          <input type="hidden" id="editJournalId" value="">
-          <div class="form-grid">
-            <div class="form-group"><label>日付（必須）</label><input type="date" id="fDate" class="form-control" required></div>
-            <div class="form-group"><label>借方科目</label><input type="text" id="fDebitAccount" list="accountDatalist" class="form-control" placeholder="例: 食費"></div>
-            <div class="form-group"><label>金額（円）</label><input type="number" id="fAmount" class="form-control" min="0" step="1" placeholder="0"></div>
-            <div class="form-group"><label>貸方科目</label><input type="text" id="fCreditAccount" list="accountDatalist" class="form-control" placeholder="例: 現金"></div>
-            <div class="form-group">
-              <label>摘要</label>
-              <select id="fSummarySelect" class="form-control" style="margin-bottom:4px;"></select>
-              <input type="text" id="fSummaryText" class="form-control" placeholder="自由記述または上で選択">
-            </div>
-            <div class="form-group"><label>備考</label><input type="text" id="fNote" class="form-control" placeholder="店名を入れると過去履歴から自動補完"></div>
-            <div class="form-group"><label>確定申告</label><select id="fTaxReturn" class="form-control"><option value="-">-</option><option value="〇">〇</option></select></div>
-            <div class="form-group">
-              <label>率</label>
-              <input type="text" id="fRatio" list="ratioPresets" class="form-control" value="-">
-              <datalist id="ratioPresets"><option value="-"><option value="100%"><option value="80%"><option value="70%"><option value="50%"><option value="0%"></datalist>
-            </div>
-            <div class="form-group opt-field"><label>分割</label><input type="text" id="fInstallment" class="form-control" value="-"></div>
-            <div class="form-group opt-field"><label>リボ</label><input type="text" id="fRevolving" class="form-control" value="-"></div>
-            <div class="form-group opt-field"><label>Skip</label><input type="text" id="fSkip" class="form-control" value="-"></div>
-          </div>
-          <datalist id="accountDatalist"></datalist>
+				<div>
+					<input type="hidden" id="editJournalId" value="">
+					<div class="form-grid">
+						<div class="form-group"><label>日付（必須）</label><input type="date" id="fDate" class="form-control" required></div>
+						<div class="form-group"><label>借方科目</label><input type="text" id="fDebitAccount" list="accountDatalist" class="form-control" placeholder="例: 食費"></div>
+						<div class="form-group"><label>金額（円）</label><input type="number" id="fAmount" class="form-control" min="0" step="1" placeholder="0"></div>
+						<div class="form-group"><label>貸方科目</label><input type="text" id="fCreditAccount" list="accountDatalist" class="form-control" placeholder="例: 現金"></div>
+						<div class="form-group">
+							<label>摘要</label>
+							<select id="fSummarySelect" class="form-control" style="margin-bottom:4px;"></select>
+							<input type="text" id="fSummaryText" class="form-control" placeholder="自由記述または上で選択">
+						</div>
+						<div class="form-group"><label>備考</label><input type="text" id="fNote" class="form-control" placeholder="店名を入れると過去履歴から自動補完"></div>
+						<div class="form-group"><label>確定申告</label><select id="fTaxReturn" class="form-control"><option value="-">-</option><option value="〇">〇</option></select></div>
+						<div class="form-group">
+							<label>率</label>
+							<input type="text" id="fRatio" list="ratioPresets" class="form-control" value="-">
+							<datalist id="ratioPresets"><option value="-"><option value="100%"><option value="80%"><option value="70%"><option value="50%"><option value="0%"></datalist>
+						</div>
+						<div class="form-group opt-field"><label>分割</label><input type="text" id="fInstallment" class="form-control" value="-"></div>
+						<div class="form-group opt-field"><label>リボ</label><input type="text" id="fRevolving" class="form-control" value="-"></div>
+						<div class="form-group opt-field"><label>Skip</label><input type="text" id="fSkip" class="form-control" value="-"></div>
+					</div>
+					<datalist id="accountDatalist"></datalist>
 
-          <div class="flex-between" style="margin-top:12px;">
-            <div id="aiProvideWrap" class="hidden">
-              <label style="font-size:0.84rem; cursor:pointer; display:flex; align-items:center; gap:6px;">
-                <input type="checkbox" id="chkProvideData" checked>
-                <span>精度向上のため、匿名テキストと正解ラベルをAI学習に提供する</span>
-              </label>
-            </div>
-            <button type="button" id="saveJournalBtn" class="btn btn-success" style="min-width:220px;">💾 仕訳帳へ確定・記帳する</button>
-          </div>
-        </div>
-      </div>
-    </div>
+					<div class="flex-between" style="margin-top:12px;">
+						<div id="aiProvideWrap" class="hidden">
+							<label style="font-size:0.84rem; cursor:pointer; display:flex; align-items:center; gap:6px;">
+								<input type="checkbox" id="chkProvideData" checked>
+								<span>精度向上のため、匿名テキストと正解ラベルをAI学習に提供する</span>
+							</label>
+						</div>
+						<button type="button" id="saveJournalBtn" class="btn btn-success" style="min-width:220px;">💾 仕訳帳へ確定・記帳する</button>
+					</div>
+				</div>
+			</div>
+		</div>
 
-    <div class="card">
-      <div class="flex-between" style="margin-bottom:10px;">
-        <h2 style="margin:0; border:none;">
-          📒 【仕訳帳】<span class="lbl-year"></span>年（表示件数: <span id="journalCountLabel">0</span>件 / 合計: <span id="journalFilteredSumLabel">¥0</span>）
-        </h2>
-        <div class="flex-row">
-          <button type="button" id="resetJournalSortBtn" class="btn btn-outline btn-sm">ソートリセット</button>
-          <button type="button" id="resetColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
-          <button type="button" id="editSelectedJournalBtn" class="btn btn-outline btn-sm pc-only-action">選択した仕訳を編集</button>
-          <button type="button" id="reloadGssBtn" class="btn btn-outline btn-sm pc-only-action">再読込（GSS同期）</button>
-          <button type="button" id="deleteSelectedJournalsBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">選択した仕訳を削除（<span id="selectedJournalCount">0</span>件）</button>
-          <button type="button" id="clearJournalsOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">仕訳帳の中身だけ削除</button>
-          <button type="button" id="exportJournalCsvBtn" class="btn btn-outline btn-sm pc-only-action">絞り込み結果をCSV出力</button>
-          <button type="button" id="exportJournalTsvBtn" class="btn btn-outline btn-sm pc-only-action">絞り込み結果をTSV出力</button>
-          <label style="font-size:0.8rem; cursor:pointer;"><input type="checkbox" id="chkShowOptCols"> 分割・リボ・Skip列を表示</label>
-        </div>
-      </div>
+		<div class="card">
+			<div class="flex-between" style="margin-bottom:10px;">
+				<h2 style="margin:0; border:none;">
+					📒 【仕訳帳】<span class="lbl-year"></span>年（表示件数: <span id="journalCountLabel">0</span>件 / 合計: <span id="journalFilteredSumLabel">¥0</span>）
+				</h2>
+				<div class="flex-row">
+					<button type="button" id="resetJournalSortBtn" class="btn btn-outline btn-sm">ソートリセット</button>
+					<button type="button" id="resetColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
+					<button type="button" id="editSelectedJournalBtn" class="btn btn-outline btn-sm pc-only-action">選択した仕訳を編集</button>
+					<button type="button" id="reloadGssBtn" class="btn btn-outline btn-sm pc-only-action">再読込（GSS同期）</button>
+					<button type="button" id="deleteSelectedJournalsBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">選択した仕訳を削除（<span id="selectedJournalCount">0</span>件）</button>
+					<button type="button" id="clearJournalsOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">仕訳帳の中身だけ削除</button>
+					<button type="button" id="exportJournalCsvBtn" class="btn btn-outline btn-sm pc-only-action">絞り込み結果をCSV出力</button>
+					<button type="button" id="exportJournalTsvBtn" class="btn btn-outline btn-sm pc-only-action">絞り込み結果をTSV出力</button>
+					<label style="font-size:0.8rem; cursor:pointer;"><input type="checkbox" id="chkShowOptCols"> 分割・リボ・Skip列を表示</label>
+				</div>
+			</div>
 
-      <details class="filter-accordion" open>
-        <summary>🔍 検索・絞り込み・並び替え</summary>
-        <div class="filter-bar">
-          <div><label style="font-size:0.75rem;">日付検索</label><input type="text" id="fltDate" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">借方科目</label><input type="text" id="fltDebit" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">貸方科目</label><input type="text" id="fltCredit" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">摘要</label><input type="text" id="fltSummary" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">備考</label><input type="text" id="fltNote" class="form-control" style="padding:5px 8px;"></div>
-          <div>
-            <label style="font-size:0.75rem;">確定申告</label>
-            <select id="fltTax" class="form-control" style="padding:5px 8px;"><option value="">すべて</option><option value="〇">〇 のみ</option><option value="-">- のみ</option></select>
-          </div>
-          <div>
-            <label style="font-size:0.75rem;">並び替え</label>
-            <select id="sortOrderSelect" class="form-control" style="padding:5px 8px;">
-              <option value="desc">日付：新しい順</option>
-              <option value="asc">日付：古い順</option>
-              <option value="amt_desc">金額：高い順</option>
-              <option value="amt_asc">金額：安い順</option>
-            </select>
-          </div>
-        </div>
-      </details>
+			<details class="filter-accordion" open>
+				<summary>🔍 検索・絞り込み・並び替え</summary>
+				<div class="filter-bar">
+					<div><label style="font-size:0.75rem;">日付検索</label><input type="text" id="fltDate" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">借方科目</label><input type="text" id="fltDebit" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">貸方科目</label><input type="text" id="fltCredit" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">摘要</label><input type="text" id="fltSummary" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">備考</label><input type="text" id="fltNote" class="form-control" style="padding:5px 8px;"></div>
+					<div>
+						<label style="font-size:0.75rem;">確定申告</label>
+						<select id="fltTax" class="form-control" style="padding:5px 8px;"><option value="">すべて</option><option value="〇">〇 のみ</option><option value="-">- のみ</option></select>
+					</div>
+					<div>
+						<label style="font-size:0.75rem;">並び替え</label>
+						<select id="sortOrderSelect" class="form-control" style="padding:5px 8px;">
+							<option value="desc">日付：新しい順</option>
+							<option value="asc">日付：古い順</option>
+							<option value="amt_desc">金額：高い順</option>
+							<option value="amt_asc">金額：安い順</option>
+						</select>
+					</div>
+				</div>
+			</details>
 
-      <div class="table-scroll">
-        <table id="journalTable" class="resizable-table">
-          <thead>
-            <tr>
-              <th style="width:42px; text-align:center;">選択</th>
-              <th class="sortable-th" data-sort-key="date">日付</th>
-              <th class="sortable-th" data-sort-key="debitAccount">借方科目</th>
-              <th class="num sortable-th" data-sort-key="debitAmount">金額</th>
-              <th class="sortable-th" data-sort-key="creditAccount">貸方科目</th>
-              <th class="num sortable-th" data-sort-key="creditAmount">金額</th>
-              <th class="opt-col hide-col sortable-th" data-sort-key="installment">分割</th>
-              <th class="opt-col hide-col sortable-th" data-sort-key="revolving">リボ</th>
-              <th class="opt-col hide-col sortable-th" data-sort-key="skip">Skip</th>
-              <th class="sortable-th" data-sort-key="taxReturn">確定申告</th>
-              <th class="sortable-th" data-sort-key="ratio">率</th>
-              <th class="sortable-th" data-sort-key="summary">摘要</th>
-              <th class="sortable-th" data-sort-key="note">備考</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="journalTableBody"></tbody>
-        </table>
-      </div>
-    </div>
+			<div class="table-scroll">
+				<table id="journalTable" class="resizable-table">
+					<thead>
+						<tr>
+							<th style="width:42px; text-align:center;">選択</th>
+							<th class="sortable-th" data-sort-key="date">日付</th>
+							<th class="sortable-th" data-sort-key="debitAccount">借方科目</th>
+							<th class="num sortable-th" data-sort-key="debitAmount">金額</th>
+							<th class="sortable-th" data-sort-key="creditAccount">貸方科目</th>
+							<th class="num sortable-th" data-sort-key="creditAmount">金額</th>
+							<th class="opt-col hide-col sortable-th" data-sort-key="installment">分割</th>
+							<th class="opt-col hide-col sortable-th" data-sort-key="revolving">リボ</th>
+							<th class="opt-col hide-col sortable-th" data-sort-key="skip">Skip</th>
+							<th class="sortable-th" data-sort-key="taxReturn">確定申告</th>
+							<th class="sortable-th" data-sort-key="ratio">率</th>
+							<th class="sortable-th" data-sort-key="summary">摘要</th>
+							<th class="sortable-th" data-sort-key="note">備考</th>
+							<th>操作</th>
+						</tr>
+					</thead>
+					<tbody id="journalTableBody"></tbody>
+				</table>
+			</div>
+		</div>
 
-    <div id="adminRetrainPanel" class="card hidden" style="background:#f1f3f4;">
-      <h2>⚙️ 管理者用：AIモデル再学習パネル</h2>
-      <div id="adminStats" style="font-size:0.86rem; margin-bottom:10px;">ステータス読込中...</div>
-      <div class="flex-row">
-        <button type="button" id="retrainBtn" class="btn btn-primary btn-sm">🔄 差分データでファインチューニング実行</button>
-        <button type="button" id="refreshStatusBtn" class="btn btn-outline btn-sm">ステータス更新</button>
-      </div>
-    </div>
-  </div>
+		<div id="adminRetrainPanel" class="card hidden" style="background:#f1f3f4;">
+			<h2>⚙️ 管理者用：AIモデル再学習パネル</h2>
+			<div id="adminStats" style="font-size:0.86rem; margin-bottom:10px;">ステータス読込中...</div>
+			<div class="flex-row">
+				<button type="button" id="retrainBtn" class="btn btn-primary btn-sm">🔄 差分データでファインチューニング実行</button>
+				<button type="button" id="refreshStatusBtn" class="btn btn-outline btn-sm">ステータス更新</button>
+			</div>
+		</div>
+	</div>
 
-  <!-- TAB 2: 【摘要】 -->
-  <div id="tab-summary" class="tab-content hidden">
-    <div class="card">
-      <div class="flex-between" style="margin-bottom:12px;">
-        <h2 style="margin:0; border:none;">🏷️ 【摘要】<span class="lbl-year"></span>年（表示件数: <span id="summaryCountLabel">0</span>件 / 合計: <span id="summaryFilteredSumLabel">¥0</span>）</h2>
-        <div class="flex-row">
-          <button type="button" id="openSummaryEditBtn" class="btn btn-primary btn-sm">✏️ 摘要項目の追加・編集</button>
-          <button type="button" id="resetSummaryColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
-          <button type="button" id="clearSummariesOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">摘要の中身だけ削除</button>
-          <button type="button" id="exportSummaryCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
-          <button type="button" id="exportSummaryTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
-        </div>
-      </div>
+	<!-- TAB 2: 【摘要】 -->
+	<div id="tab-summary" class="tab-content hidden">
+		<div class="card">
+			<div class="flex-between" style="margin-bottom:12px;">
+				<h2 style="margin:0; border:none;">🏷️ 【摘要】<span class="lbl-year"></span>年（表示件数: <span id="summaryCountLabel">0</span>件 / 合計: <span id="summaryFilteredSumLabel">¥0</span>）</h2>
+				<div class="flex-row">
+					<button type="button" id="openSummaryEditBtn" class="btn btn-primary btn-sm">✏️ 摘要項目の追加・編集</button>
+					<button type="button" id="resetSummaryColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
+					<button type="button" id="clearSummariesOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">摘要の中身だけ削除</button>
+					<button type="button" id="exportSummaryCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
+					<button type="button" id="exportSummaryTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
+				</div>
+			</div>
 
-      <details class="filter-accordion" open>
-        <summary>🔍 摘要の検索・絞り込み</summary>
-        <div class="filter-bar">
-          <div><label style="font-size:0.75rem;">摘要名・説明</label><input type="text" id="fltSummaryName" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">種別（連動科目）</label><input type="text" id="fltSummaryAcc" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">確定申告</label><select id="fltSummaryTax" class="form-control" style="padding:5px 8px;"><option value="">すべて</option><option value="〇">〇 のみ</option><option value="-">- のみ</option></select></div>
-        </div>
-      </details>
+			<details class="filter-accordion" open>
+				<summary>🔍 摘要の検索・絞り込み</summary>
+				<div class="filter-bar">
+					<div><label style="font-size:0.75rem;">摘要名・説明</label><input type="text" id="fltSummaryName" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">種別（連動科目）</label><input type="text" id="fltSummaryAcc" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">確定申告</label><select id="fltSummaryTax" class="form-control" style="padding:5px 8px;"><option value="">すべて</option><option value="〇">〇 のみ</option><option value="-">- のみ</option></select></div>
+				</div>
+			</details>
 
-      <div class="table-scroll">
-        <table id="summaryTable" class="resizable-table">
-          <thead><tr><th>No.</th><th>摘要名</th><th>説明</th><th class="num">合計額</th><th>種別（連動科目）</th><th>確定申告</th><th>率</th><th>備考</th></tr></thead>
-          <tbody id="summaryTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+			<div class="table-scroll">
+				<table id="summaryTable" class="resizable-table">
+					<thead><tr><th>No.</th><th>摘要名</th><th>説明</th><th class="num">合計額</th><th>種別（連動科目）</th><th>確定申告</th><th>率</th><th>備考</th></tr></thead>
+					<tbody id="summaryTableBody"></tbody>
+				</table>
+			</div>
+		</div>
+	</div>
 
-  <!-- TAB 3: 【合計残高試算表】 -->
-  <div id="tab-trial" class="tab-content hidden">
-    <div class="card">
-      <div class="flex-between" style="margin-bottom:12px;">
-        <h2 style="margin:0; border:none;">⚖️ 【合計残高試算表】<span class="lbl-year"></span>年（表示件数: <span id="trialCountLabel">0</span>件 / 残高合計: <span id="trialFilteredSumLabel">¥0</span>）</h2>
-        <div class="flex-row">
-          <button type="button" id="openAccountEditBtn" class="btn btn-primary btn-sm">✏️ 勘定科目の追加・編集</button>
-          <button type="button" id="resetTrialColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
-          <button type="button" id="clearAccountsOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">試算表の中身だけ削除</button>
-          <button type="button" id="exportTrialCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
-          <button type="button" id="exportTrialTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
-        </div>
-      </div>
+	<!-- TAB 3: 【合計残高試算表】 -->
+	<div id="tab-trial" class="tab-content hidden">
+		<div class="card">
+			<div class="flex-between" style="margin-bottom:12px;">
+				<h2 style="margin:0; border:none;">⚖️ 【合計残高試算表】<span class="lbl-year"></span>年（表示件数: <span id="trialCountLabel">0</span>件 / 残高合計: <span id="trialFilteredSumLabel">¥0</span>）</h2>
+				<div class="flex-row">
+					<button type="button" id="openAccountEditBtn" class="btn btn-primary btn-sm">✏️ 勘定科目の追加・編集</button>
+					<button type="button" id="resetTrialColWidthsBtn" class="btn btn-outline btn-sm pc-only-action">列幅リセット</button>
+					<button type="button" id="clearAccountsOnlyBtn" class="btn btn-outline btn-sm" style="color:var(--danger); border-color:#f6aea9;">試算表の中身だけ削除</button>
+					<button type="button" id="exportTrialCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
+					<button type="button" id="exportTrialTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
+				</div>
+			</div>
 
-      <details class="filter-accordion" open>
-        <summary>🔍 試算表の検索・絞り込み</summary>
-        <div class="filter-bar">
-          <div><label style="font-size:0.75rem;">区分・大種別</label><input type="text" id="fltTrialGroup" class="form-control" style="padding:5px 8px;"></div>
-          <div><label style="font-size:0.75rem;">小種別（科目名）</label><input type="text" id="fltTrialMinor" class="form-control" style="padding:5px 8px;"></div>
-        </div>
-      </details>
+			<details class="filter-accordion" open>
+				<summary>🔍 試算表の検索・絞り込み</summary>
+				<div class="filter-bar">
+					<div><label style="font-size:0.75rem;">区分・大種別</label><input type="text" id="fltTrialGroup" class="form-control" style="padding:5px 8px;"></div>
+					<div><label style="font-size:0.75rem;">小種別（科目名）</label><input type="text" id="fltTrialMinor" class="form-control" style="padding:5px 8px;"></div>
+				</div>
+			</details>
 
-      <div class="table-scroll">
-        <table id="trialTable" class="resizable-table">
-          <thead><tr><th>勘定科目（区分）</th><th>大種別</th><th>小種別</th><th class="num">借方合計</th><th class="num">貸方合計</th><th class="num">残高</th></tr></thead>
-          <tbody id="trialTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+			<div class="table-scroll">
+				<table id="trialTable" class="resizable-table">
+					<thead><tr><th>勘定科目（区分）</th><th>大種別</th><th>小種別</th><th class="num">借方合計</th><th class="num">貸方合計</th><th class="num">残高</th></tr></thead>
+					<tbody id="trialTableBody"></tbody>
+				</table>
+			</div>
+		</div>
+	</div>
 
-  <!-- TAB 4: 【貸借対照表・損益計算書】 -->
-  <div id="tab-fs" class="tab-content hidden">
-    <div class="card">
-      <div class="flex-between" style="margin-bottom:14px;">
-        <h2 style="margin:0; border:none;">📊 【貸借対照表・損益計算書】<span class="lbl-year"></span>年</h2>
-        <div class="flex-row">
-          <label style="font-size:0.84rem; font-weight:600; cursor:pointer;"><input type="checkbox" id="chkShowYoy" checked> 前年度比較（昨年比）を表示する</label>
-          <button type="button" id="exportFsCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
-          <button type="button" id="exportFsTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
-        </div>
-      </div>
+	<!-- TAB 4: 【貸借対照表・損益計算書】 -->
+	<div id="tab-fs" class="tab-content hidden">
+		<div class="card">
+			<div class="flex-between" style="margin-bottom:14px;">
+				<h2 style="margin:0; border:none;">📊 【貸借対照表・損益計算書】<span class="lbl-year"></span>年</h2>
+				<div class="flex-row">
+					<label style="font-size:0.84rem; font-weight:600; cursor:pointer;"><input type="checkbox" id="chkShowYoy" checked> 前年度比較（昨年比）を表示する</label>
+					<button type="button" id="exportFsCsvBtn" class="btn btn-outline btn-sm pc-only-action">CSVダウンロード</button>
+					<button type="button" id="exportFsTsvBtn" class="btn btn-outline btn-sm pc-only-action">TSVダウンロード</button>
+				</div>
+			</div>
 
-      <h3>1. <span class="lbl-year"></span>年 貸借対照表（B/S）</h3>
-      <div class="fs-grid" style="margin-bottom:24px;">
-        <table class="fs-table"><thead><tr><th class="yoy-col">昨年比</th><th>資産の部（借方）</th><th class="num">金額</th></tr></thead><tbody id="bsAssetBody"></tbody></table>
-        <table class="fs-table"><thead><tr><th>負債・純資産の部（貸方）</th><th class="num">金額</th><th class="yoy-col">昨年比</th></tr></thead><tbody id="bsLiabilityBody"></tbody></table>
-      </div>
+			<h3>1. <span class="lbl-year"></span>年 貸借対照表（B/S）</h3>
+			<div class="fs-grid" style="margin-bottom:24px;">
+				<table class="fs-table"><thead><tr><th class="yoy-col">昨年比</th><th>資産の部（借方）</th><th class="num">金額</th></tr></thead><tbody id="bsAssetBody"></tbody></table>
+				<table class="fs-table"><thead><tr><th>負債・純資産の部（貸方）</th><th class="num">金額</th><th class="yoy-col">昨年比</th></tr></thead><tbody id="bsLiabilityBody"></tbody></table>
+			</div>
 
-      <h3>2. <span class="lbl-year"></span>年 損益計算書（P/L）</h3>
-      <div class="fs-grid">
-        <table class="fs-table"><thead><tr><th class="yoy-col">昨年比</th><th>費用の部（借方）</th><th class="num">金額</th></tr></thead><tbody id="plExpenseBody"></tbody></table>
-        <table class="fs-table"><thead><tr><th>収益の部（貸方）</th><th class="num">金額</th><th class="yoy-col">昨年比</th></tr></thead><tbody id="plRevenueBody"></tbody></table>
-      </div>
-    </div>
-  </div>
+			<h3>2. <span class="lbl-year"></span>年 損益計算書（P/L）</h3>
+			<div class="fs-grid">
+				<table class="fs-table"><thead><tr><th class="yoy-col">昨年比</th><th>費用の部（借方）</th><th class="num">金額</th></tr></thead><tbody id="plExpenseBody"></tbody></table>
+				<table class="fs-table"><thead><tr><th>収益の部（貸方）</th><th class="num">金額</th><th class="yoy-col">昨年比</th></tr></thead><tbody id="plRevenueBody"></tbody></table>
+			</div>
+		</div>
+	</div>
 
 </div>
 
 <div id="modalBackdrop" class="modal-backdrop hidden"><div id="modalContent" class="modal-box"></div></div>
 <div id="toast" class="toast"></div>
 <div id="cellPopover" class="cell-popover hidden" role="tooltip">
-  <div id="cellPopoverLabel" class="cell-popover-label"></div>
-  <div id="cellPopoverText"></div>
+	<div id="cellPopoverLabel" class="cell-popover-label"></div>
+	<div id="cellPopoverText"></div>
 </div>
 
 <script src="./app.js" defer></script>
