@@ -227,6 +227,9 @@
 				STATE.authErrorReason = '';
 				saveAuthSession_();
 				updateRoleVisibility();
+				STATE.journals = [];
+				STATE.summaries = [];
+				STATE.accounts = [];
 				await loadWorkspaceFromApi(STATE.currentYear);
 				showToast('Googleログインが完了しました');
 			} catch (err) {
@@ -271,16 +274,25 @@
 			triggerGoogleSignIn({ promptSelect: true });
 			});
 			document.getElementById('logoutBtn')?.addEventListener('click', () => {
-			window.google?.accounts?.id?.disableAutoSelect?.();
-			STATE.isLoggedIn = false;
-			STATE.isAdmin = false;
-			STATE.email = '';
-			STATE.idToken = '';
-			STATE.spreadsheetId = '';
-			clearAuthSession_();
-			closeModal();
-			updateRoleVisibility();
-			showToast('デモモードに戻しました');
+				window.google?.accounts?.id?.disableAutoSelect?.();
+				clearAuthSession_();
+				STATE.isLoggedIn = false;
+				STATE.isAdmin = false;
+				STATE.email = '';
+				STATE.idToken = '';
+				STATE.spreadsheetId = '';
+				STATE.years = [];
+				STATE.defaultYear = '';
+				STATE.currentYear = String(new Date().getFullYear());
+				STATE.journals = [];
+				STATE.summaries = [];
+				STATE.accounts = [];
+				STATE.budgets = [];
+				STATE.prevAccounts = [];
+				STATE.prevJournals = [];
+				closeModal();
+				loadWorkspace(STATE.currentYear);
+				showToast('デモモードに戻しました');
 			});
 		});
 	}
@@ -462,7 +474,19 @@
 		document.getElementById('setDefaultYearBtn')?.classList.toggle('hidden', isDefault);
 	}
 
-	document.getElementById('yearSelect')?.addEventListener('change', (e) => loadWorkspace(e.target.value));
+	document.getElementById('yearSelect')?.addEventListener('change', async (e) => {
+		const targetYear = e.target.value;
+		if (STATE.isLoggedIn) {
+			try {
+				await loadWorkspaceFromApi(targetYear);
+				saveAuthSession_();
+			} catch (err) {
+				showToast(err?.message || '年度データの読込に失敗しました', 'error');
+			}
+		} else {
+			loadWorkspace(targetYear);
+		}
+	});
 	document.getElementById('setDefaultYearBtn')?.addEventListener('click', () => { STATE.defaultYear = STATE.currentYear; renderYearSelector(); showToast(`★ ${STATE.currentYear}年をデフォルトに設定しました`); });
 	document.getElementById('deleteYearBtn')?.addEventListener('click', () => {
 		if (!confirm(`【${STATE.currentYear}年度】のデータを削除しますか？`)) return;
@@ -1628,10 +1652,10 @@ function openJournalDetailModal(id) {
 	function saveAuthSession_() {
 		try {
 			if (!STATE.isLoggedIn || !STATE.idToken) {
-				sessionStorage.removeItem(AUTH_STORAGE_KEY);
+				localStorage.removeItem(AUTH_STORAGE_KEY);
 				return;
 			}
-			sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+			localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
 				idToken: STATE.idToken,
 				email: STATE.email,
 				isAdmin: Boolean(STATE.isAdmin),
@@ -1642,12 +1666,12 @@ function openJournalDetailModal(id) {
 	}
 
 	function clearAuthSession_() {
-		try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
+		try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (_) {}
 	}
 
 	async function restoreAuthSessionIfAny_() {
 		try {
-			const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
+			const raw = localStorage.getItem(AUTH_STORAGE_KEY);
 			if (!raw) return false;
 			const saved = JSON.parse(raw);
 			if (!saved || !saved.idToken) return false;
