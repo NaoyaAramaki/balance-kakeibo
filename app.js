@@ -13,7 +13,7 @@
 	})();
 
 	const API_CONFIG = {
-		endpointUrl: '' // GAS Webアプリ（/exec）のURLを後で設定
+		endpointUrl: 'https://script.google.com/macros/s/AKfycbwbS11mBix0bAJMEKnfadBR6JBxq3_VmdQGLYfDrM_mc1K3scKGdZcUItUZHCvRFE94jw/exec' // GAS Webアプリ（/exec）のURLを後で設定
 	};
 
 	async function callGasApi(action, { year = '', payload = {}, idToken = '' } = {}) {
@@ -50,7 +50,7 @@
 	}
 
 	const GIS_CONFIG = {
-		clientId: '' // Google Cloud Console で発行した OAuth クライアントIDを設定
+		clientId: '1014559900063-rro768hpf250glj1q2s6jj4tusfaddru.apps.googleusercontent.com' // Google Cloud Console で発行した OAuth クライアントIDを設定
 	};
 
 	// STATE 拡張プロパティ（初期値）
@@ -1180,7 +1180,110 @@ function openJournalDetailModal(id) {
 			editJournalRow(id);
 		});
 	}
-	document.getElementById('openAdminGuideBtn')?.addEventListener('click', () => openModal(`<h2>🛡️ 管理者画面・権限チェックの仕様案内</h2><ul style="padding-left:20px;"><li>案A（GitHub Pages）：静的デモ表示・UI確認が主目的です。</li><li>管理者判定・ドライブ隔離は案Bの API で接続します。</li></ul><div class="flex-row" style="justify-content:flex-end;margin-top:14px;"><button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">閉じる</button></div>`));
+	async function openAdminModal() {
+		if (!STATE.isLoggedIn || !STATE.isAdmin) {
+			openModal(`
+				<h2>🛡️ 管理者画面・権限チェックの仕様案内</h2>
+				<ul style="padding-left:20px;">
+					<li>未ログインデモ時はUI確認のみです。</li>
+					<li>本番ログイン（管理者）でホワイトリスト・AI読取上限・利用状況を確認できます。</li>
+				</ul>
+				<div class="flex-row" style="justify-content:flex-end;margin-top:14px;">
+					<button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">閉じる</button>
+				</div>
+			`);
+			return;
+		}
+
+		let users = [];
+		try {
+			const res = await callGasApi('adminGetUsers');
+			users = Array.isArray(res?.users) ? res.users : [];
+		} catch (err) {
+			showToast(err?.message || '管理者情報の取得に失敗しました', 'error');
+			return;
+		}
+
+		const rowsHtml = users.map(u => `
+			<tr>
+				<td>${escapeHtml(u.email)}</td>
+				<td>
+					<select class="form-control adm-role" data-email="${escapeHtml(u.email)}" ${u.protectedAdmin ? 'disabled' : ''}>
+						<option value="user" ${u.role !== 'admin' ? 'selected' : ''}>一般ユーザー</option>
+						<option value="admin" ${u.role === 'admin' ? 'selected' : ''}>管理者</option>
+					</select>
+				</td>
+				<td><input type="number" class="form-control adm-m-lim" data-email="${escapeHtml(u.email)}" min="0" value="${Number(u.monthlyLimit ?? 300)}"></td>
+				<td><input type="number" class="form-control adm-d-lim" data-email="${escapeHtml(u.email)}" min="0" value="${Number(u.dailyLimit ?? 30)}"></td>
+				<td class="num">${Number(u.usedThisMonth ?? 0)} / ${Number(u.monthlyLimit ?? 300)}</td>
+				<td>${escapeHtml(u.lastAccessAt || '-')}</td>
+				<td>
+					<button type="button" class="btn btn-outline btn-sm adm-save-lim" data-email="${escapeHtml(u.email)}">上限保存</button>
+					${u.protectedAdmin ? '<span style="font-size:0.75rem;color:var(--muted);">保護</span>' : `<button type="button" class="btn btn-outline btn-sm adm-del" data-email="${escapeHtml(u.email)}" style="color:var(--danger);">削除</button>`}
+				</td>
+			</tr>
+		`).join('');
+
+		openModal(`
+			<h2>🛡️ 管理者画面（ホワイトリスト・AI読取上限・利用状況）</h2>
+			<p style="font-size:0.82rem;color:var(--muted);margin-top:0;">※プライバシー隔離のため、各ユーザーの仕訳・残高・明細は表示されません。</p>
+			<div class="flex-row" style="margin-bottom:12px;">
+				<input type="email" id="admNewEmail" class="form-control" style="max-width:260px;" placeholder="追加するGoogleメール">
+				<select id="admNewRole" class="form-control" style="width:auto;">
+					<option value="user">一般ユーザー</option>
+					<option value="admin">管理者</option>
+				</select>
+				<input type="number" id="admNewMonthly" class="form-control" style="width:110px;" min="0" value="300" placeholder="月間上限">
+				<input type="number" id="admNewDaily" class="form-control" style="width:100px;" min="0" value="30" placeholder="日次上限">
+				<button type="button" class="btn btn-primary btn-sm" id="admAddUserBtn">追加・更新</button>
+			</div>
+			<div class="table-scroll" style="max-height:55vh;">
+				<table>
+					<thead>
+						<tr><th>メール</th><th>ロール</th><th>月間上限</th><th>日次上限</th><th class="num">今月利用</th><th>最終アクセス</th><th>操作</th></tr>
+					</thead>
+					<tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center;">登録ユーザーなし</td></tr>'}</tbody>
+				</table>
+			</div>
+			<div class="flex-row" style="justify-content:flex-end;margin-top:14px;">
+				<button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">閉じる</button>
+			</div>
+		`, { wide: true });
+
+		document.getElementById('admAddUserBtn')?.addEventListener('click', async () => {
+			const email = document.getElementById('admNewEmail')?.value.trim();
+			const role = document.getElementById('admNewRole')?.value || 'user';
+			const monthlyLimit = Number(document.getElementById('admNewMonthly')?.value ?? 300);
+			const dailyLimit = Number(document.getElementById('admNewDaily')?.value ?? 30);
+			if (!email) { showToast('メールアドレスを入力してください', 'error'); return; }
+			await callGasApi('adminSaveUser', { payload: { mode: 'upsert', email, role, monthlyLimit, dailyLimit } });
+			showToast('ホワイトリストを更新しました');
+			openAdminModal();
+		});
+
+		document.querySelectorAll('.adm-save-lim').forEach(btn => {
+			btn.addEventListener('click', async () => {
+				const email = btn.dataset.email;
+				const role = document.querySelector(`.adm-role[data-email="${email}"]`)?.value || 'user';
+				const monthlyLimit = Number(document.querySelector(`.adm-m-lim[data-email="${email}"]`)?.value ?? 300);
+				const dailyLimit = Number(document.querySelector(`.adm-d-lim[data-email="${email}"]`)?.value ?? 30);
+				await callGasApi('adminSaveUser', { payload: { mode: 'upsert', email, role, monthlyLimit, dailyLimit } });
+				await callGasApi('adminUpdateLimits', { payload: { email, monthlyLimit, dailyLimit } });
+				showToast('上限・ロールを保存しました');
+			});
+		});
+
+		document.querySelectorAll('.adm-del').forEach(btn => {
+			btn.addEventListener('click', async () => {
+				const email = btn.dataset.email;
+				if (!confirm(`${email} を許可リストから削除しますか？`)) return;
+				await callGasApi('adminSaveUser', { payload: { mode: 'delete', email } });
+				showToast('削除しました');
+				openAdminModal();
+			});
+		});
+	}
+	document.getElementById('openAdminGuideBtn')?.addEventListener('click', openAdminModal);
 	function renderDemoTrainStatus() { const el = document.getElementById('adminStats'); if (el) el.textContent = '状態: demo_offline ｜ 再学習APIは案Bで接続'; }
 	document.getElementById('refreshStatusBtn')?.addEventListener('click', renderDemoTrainStatus);
 	document.getElementById('retrainBtn')?.addEventListener('click', () => showToast('再学習実行は案Bで有効化されます', 'error'));
